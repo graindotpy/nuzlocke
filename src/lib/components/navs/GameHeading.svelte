@@ -2,10 +2,11 @@
   import {
     activeGame,
     savedGames,
-    updateGame,
     parse,
+    updateGame,
     readdata,
-    getGameStore
+    getGameStore,
+    IDS
   } from '$lib/store'
   import { fade, fly } from 'svelte/transition'
 
@@ -15,31 +16,30 @@
   import { MiniTeamController } from '$c/TeamBuilder'
 
   let game = {},
-    games
-  activeGame.subscribe((id) => {
-    savedGames.subscribe(
-      parse((g) => {
-        game = g[id]
-        games = Object.values(g).filter((i) => i.id !== id)
-      })
-    )
-  })
+    games = []
+  $: parse((g) => {
+    game = g[$activeGame] || {}
+    games = Object.values(g).filter((i) => i.id !== $activeGame)
+  })($savedGames)
 
-  const load = (game) => {
+  const load = (game) => () => {
+    if (!game?.id || game.id === $activeGame) return
+
     $activeGame = game.id
-    document.body.style = 'opacity: 0; transition: opacity: 0.2s'
-    window.location.reload()
   }
 
   const reset = (_) => {
+    const [, , id] = readdata()
+    const soulLinked = Boolean(localStorage.getItem(IDS.soulLink(id)))
     if (
       !window.confirm(
-        "This will reset all data for this run, including your encounters, team & box. You cannot recover this data when it's reset. Are you sure?"
+        soulLinked
+          ? "This resets only your side of the SoulLink and clears the shared party. Your partner's encounters remain. You cannot recover your data. Continue?"
+          : "This will reset all data for this run, including your encounters, team & box. You cannot recover this data when it's reset. Are you sure?"
       )
     )
       return
 
-    const [, , id] = readdata()
     const gameStore = getGameStore(id)
 
     savedGames.update(
@@ -53,11 +53,12 @@
 
   import ThemeToggle from '$lib/components/theme-toggle.svelte'
   import { Icon, Logo, Button, Popover } from '$lib/components/core'
-  import { Box, Save, Game, Grave, Caret, CaretRight, Dots } from '$icons'
+  import { Box, Save, Game, Grave, Link, Caret, CaretRight } from '$icons'
 
   const pages = [
     { name: 'Game', link: '/game', icon: Game },
     { name: 'Box', link: '/box', icon: Box },
+    { name: 'SoulLink', link: '/soullink', icon: Link },
     { name: 'Grave', link: '/graveyard', icon: Grave }
   ]
 </script>
@@ -157,7 +158,7 @@
       {/if}
     </div>
 
-    {#if $page.url.pathname !== '/graveyard'}<MiniTeamController />{/if}
+    {#if !['/graveyard', '/soullink'].includes($page.url.pathname)}<MiniTeamController />{/if}
 
     <span class="relative inline-flex">
       <ThemeToggle />
@@ -167,9 +168,12 @@
           class="link"
           class:active={p.link == $page.url.pathname}
           href={p.link}
+          aria-label={p.name}
+          title={p.name}
+          data-sveltekit-preload-code="hover"
         >
           <Icon inline={true} icon={p.icon} />
-          {p.name}
+          <span class="hidden sm:inline">{p.name}</span>
         </a>
       {/each}
     </span>

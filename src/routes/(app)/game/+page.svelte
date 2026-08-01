@@ -1,7 +1,7 @@
 <script>
-  import { onMount, afterUpdate } from 'svelte'
+  import { onMount, onDestroy, afterUpdate } from 'svelte'
   import { browser } from '$app/environment'
-  import { fade, slide } from 'svelte/transition'
+  import { slide } from 'svelte/transition'
 
   import { Loader, Tabs } from '$lib/components/core'
 
@@ -14,6 +14,7 @@
 
   import deferStyles from '$lib/utils/defer-styles'
   import debounce from '$lib/utils/debounce'
+  import { fetchRoute } from '$utils/fetchers'
 
   import { Expanded as Games } from '$lib/data/games.js'
   import {
@@ -57,12 +58,9 @@
   ]
 
   let route
-  const fetchRoute = async (gen) => {
-    if (route) return route
-    const res = await fetch(`/api/route/${gen}.json`)
-    route = await res.json()
-    return route
-  }
+  let loading = true
+  let currentNav = { id: 0, name: '' }
+  let unsubscribeGame = () => {}
 
   onMount(() => {
     parse((saves) => {
@@ -76,33 +74,29 @@
         })
       )
     })($savedGames)
+
+    const [, key, id] = readdata()
+    if (browser && !id) return (window.location = '/')
+
+    gameStore = getGameStore(id)
+    gameKey = key
+    unsubscribeGame = gameStore.subscribe(
+      read((game) => {
+        gameData = game
+      })
+    )
+
+    fetchRoute(Games[key].pid).then((data) => {
+      route = data
+      loading = false
+    })
   })
+
+  onDestroy(() => unsubscribeGame())
 
   afterUpdate(() => {
-    deferStyles(`/assets/items/${gameKey}.css`)
+    if (gameKey) deferStyles(`/assets/items/${gameKey}.css`)
   })
-
-  const setup = () =>
-    new Promise((resolve) => {
-      console.time('setup')
-      const [, key, id] = readdata()
-      if (browser && !id) return (window.location = '/')
-
-      gameStore = getGameStore(id)
-      gameKey = key
-
-      fetchRoute(Games[key].pid).then((r) => {
-        console.timeEnd('setup')
-        resolve(r)
-      })
-
-      gameStore.subscribe(
-        read((game) => {
-          console.timeLog('setup')
-          gameData = game
-        })
-      )
-    })
 
   const _onsearch = (e) => (search = e.detail.search)
   const onsearch = debounce(_onsearch, 350)
@@ -130,19 +124,16 @@
     const r = routes[Math.min(i, routes.length - 1)]
     return { ...r, id: i }
   }
+
+  $: currentNav = route ? latestnav(route, gameData || {}) : { id: 0, name: '' }
 </script>
 
 <SupportBanner />
 
-{#await setup()}
+{#if loading}
   <Loader />
-{:then route}
-  <div
-    id="game_el"
-    out:fade|local={{ duration: 250 }}
-    in:fade|local={{ duration: 250, delay: 300 }}
-    class="container mx-auto overflow-hidden pb-24"
-  >
+{:else}
+  <div id="game_el" class="container mx-auto overflow-hidden pb-24">
     <div class="flex snap-start flex-row flex-wrap justify-center pb-16">
       <main
         id="main"
@@ -156,9 +147,9 @@
               <button
                 transition:slide={{ duration: 250 }}
                 class="inline-flex items-center text-sm"
-                on:click={routeEl.setroute(latestnav(route, gameData))}
+                on:click={routeEl.setroute(currentNav)}
               >
-                Continue at {latestnav(route, gameData).name}
+                Continue at {currentNav.name}
                 <Icon inline={true} class="ml-1 fill-current" icon={Arrow} />
               </button>
             {/if}
@@ -195,7 +186,7 @@
                   height="1.2em"
                   icon={Hide}
                   class="-mt-1 mr-1 inline-block fill-current"
-                /><b>{latestnav(route, gameData).id}</b> items hidden
+                /><b>{currentNav.id}</b> items hidden
               </span>
             {/if}
           </div>
@@ -216,12 +207,12 @@
           bind:this={routeEl}
           className="-mt-8 sm:mt-0"
           game={{ data: gameData, store: gameStore, key: gameKey }}
-          progress={latestnav(route, gameData).id}
+          progress={currentNav.id}
         />
       </main>
     </div>
   </div>
-{/await}
+{/if}
 
 <style lang="postcss">
   :global(html, body) {

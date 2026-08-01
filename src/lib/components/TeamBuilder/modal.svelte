@@ -5,17 +5,20 @@
   
   export let max = 6, mons = [], submit
   
-  import { getContext } from 'svelte'
+  import { getContext, onMount } from 'svelte'
   import { getBox } from '$lib/store'
   const { getPkmns } = getContext('game')
 
   const { close } = getContext('simple-modal')
-  
+
   let box = {}, availableMons = []
-  getBox(b => {
-    box = b.reduce((acc, it) => ({ ...acc, [it.id]: it }), {})
+  onMount(() => getBox(b => {
+    const nextBox = {}
+    for (const mon of b) nextBox[mon.id] = mon
+
+    box = nextBox
     availableMons = b.filter(p => !mons.find(m => p.id == m.id))
-  })
+  }))
   
   let selected = new Set([]), selectedMons = [], ids = []
   $: ids = [...selected]

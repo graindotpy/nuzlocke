@@ -5,10 +5,10 @@
   export let id, on = undefined, condition = true
   export let setting
 
-  savedGames.subscribe(parse(saves => {
+  $: parse(saves => {
     const { settings } = saves[$activeGame] || {}
     setting = (settings || settingsDefault)[getSetting(id)]
-  }))
+  })($savedGames)
 </script>
 
 {#if !on || (+setting === +on && condition)}

@@ -1,6 +1,11 @@
 .DS_Store
+.env
+.env.*
+!.env.example
 node_modules
+/build
 /.svelte-kit
+/.tmp
 /package
 .vercel_build_output
 .vercel

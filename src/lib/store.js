@@ -1,12 +1,13 @@
 /* eslint no-undef: 0 */
 import { browser } from '$app/environment'
-import { writable } from 'svelte/store'
+import { get, writable } from 'svelte/store'
 
 import { NuzlockeGroups } from '$lib/data/states'
 import { toObj } from '$lib/utils/obj'
 import { uuid } from '$lib/utils/uuid'
 
 import { settingsDefault } from '$lib/components/Settings/_data'
+import { destroySoulLinkClient } from '$lib/soullink/client'
 
 /** TODO: Team state
     __teams: { [bossKey]: [id,id,id] }
@@ -31,7 +32,8 @@ export const IDS = {
   saves: 'nuzlocke.saves',
   consent: 'nuzlocke.consent',
   support: 'nuzlocke.support',
-  game: (id) => `nuzlocke.${id}`
+  game: (id) => `nuzlocke.${id}`,
+  soulLink: (id) => `nuzlocke.soullink.${id}`
 }
 
 const createWritable = (
@@ -52,9 +54,15 @@ export const activeGame = createWritable(IDS.active)
 export const savedGames = createWritable(IDS.saves)
 
 export const deleteGame = (id) => {
-  if (!window.confirm('This will delete all data, are you sure?')) return
+  const soulLinked = Boolean(localStorage.getItem(IDS.soulLink(id)))
+  const warning = soulLinked
+    ? 'This deletes the local save and its reconnect token, but does not end the shared SoulLink. End the SoulLink first if both players are finished. Delete anyway?'
+    : 'This will delete all data, are you sure?'
+  if (!window.confirm(warning)) return
 
+  destroySoulLinkClient(id)
   localStorage.removeItem(IDS.game(id))
+  localStorage.removeItem(IDS.soulLink(id))
   savedGames.update((g) => {
     if (!id)
       return g
@@ -75,11 +83,33 @@ export const createUser = () => {
 }
 
 let gameStoreCache = {}
-export const getGameStore = (id) => {
-  if (gameStoreCache[id]) return gameStoreCache[id]
-  gameStoreCache[id] = getGame(id)
-  return gameStoreCache[id]
+
+const syncGameStore = (id, store) => {
+  if (!browser) return store
+
+  const latest = localStorage.getItem(IDS.game(id))
+  if (get(store) !== latest) store.set(latest)
+
+  return store
 }
+
+export const getGame = (id) => {
+  if (!gameStoreCache[id]) {
+    gameStoreCache[id] = createWritable(
+      IDS.game(id),
+      (val) => {
+        if (!browser) return
+        if (!val) return
+        localStorage.setItem(IDS.game(id), val)
+      },
+      {}
+    )
+  }
+
+  return syncGameStore(id, gameStoreCache[id])
+}
+
+export const getGameStore = (id) => getGame(id)
 
 export const createGame =
   (name, game, initData = '{}') =>
@@ -121,46 +151,29 @@ export const updateGame = (game) => (payload) => {
 }
 
 export const updatePokemon = ({ customId, customName, ...p } = {}) => {
-  activeGame.subscribe((gameId) => {
-    getGameStore(gameId).update(
-      patch({
-        [customId || p.location]: p
-      })
-    )
-  })
+  const gameId = get(activeGame)
+  if (!gameId) return
+
+  getGameStore(gameId).update(
+    patch({
+      [customId || p.location]: p
+    })
+  )
 }
 
 export const killPokemon = ({ customId, customName, ...p }) => {
-  activeGame.subscribe((gameId) => {
-    getGameStore(gameId).update(
-      patch({
-        [customId || p.location]: { ...p, status: 5 }
-      })
-    )
-  })
+  const gameId = get(activeGame)
+  if (!gameId) return
+
+  getGameStore(gameId).update(
+    patch({
+      [customId || p.location]: { ...p, status: 5 }
+    })
+  )
 }
 
 export const getGen = (_) =>
-  new Promise((resolve) => {
-    activeGame.subscribe((gameId) => {
-      savedGames.subscribe(
-        parse((games) => {
-          resolve(games[gameId]?.game)
-        })
-      )
-    })
-  })
-
-export const getGame = (id) =>
-  createWritable(
-    IDS.game(id),
-    (val) => {
-      if (!browser) return
-      if (!val) return
-      localStorage.setItem(IDS.game(id), val)
-    },
-    {}
-  )
+  Promise.resolve(_parse(get(savedGames))[get(activeGame)]?.game)
 
 export const readTeam = (data) => {
   return (data.__team || []).filter((i) => i)
@@ -188,11 +201,25 @@ export const readBox = (data) => {
 }
 
 export const getBox = (cb = () => {}) =>
-  activeGame.subscribe((gameId) => {
-    if (browser && !gameId) return (window.location = '/')
+  {
+    let unsubscribeGame = () => {}
 
-    getGameStore(gameId).subscribe(read((data) => cb(readBox(data))))
-  })
+    const unsubscribeActive = activeGame.subscribe((gameId) => {
+      unsubscribeGame()
+
+      if (browser && !gameId) return (window.location = '/')
+      if (!gameId) return
+
+      unsubscribeGame = getGameStore(gameId).subscribe(
+        read((data) => cb(readBox(data)))
+      )
+    })
+
+    return () => {
+      unsubscribeGame()
+      unsubscribeActive()
+    }
+  }
 
 export const patch = (payload) => (data) =>
   JSON.stringify({
@@ -230,16 +257,28 @@ export const patchlocation = (payload) => (data) =>
 /** Team handlers */
 // FIXME: Teams a list of box indexes rather than pokemon indexs
 export const getTeams = (cb = () => {}) =>
-  activeGame.subscribe((gameId) => {
-    getGameStore(gameId).subscribe(
-      read((data) => {
-        cb({
-          team: data.__team || [],
-          teams: data.__teams || []
+  {
+    let unsubscribeGame = () => {}
+
+    const unsubscribeActive = activeGame.subscribe((gameId) => {
+      unsubscribeGame()
+      if (!gameId) return
+
+      unsubscribeGame = getGameStore(gameId).subscribe(
+        read((data) => {
+          cb({
+            team: data.__team || [],
+            teams: data.__teams || []
+          })
         })
-      })
-    )
-  })
+      )
+    })
+
+    return () => {
+      unsubscribeGame()
+      unsubscribeActive()
+    }
+  }
 
 const _read = (payload) => {
   if (!payload) return

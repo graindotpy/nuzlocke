@@ -12,6 +12,42 @@ This project is designed for tracking Nuzlocke runs, the Pokemon
 you've encountered and their status. But it also provides information
 and adivce for Bosses you face. 
 
+### SoulLink mode
+
+SoulLink connects two runs of the same game. Encounters at the same location
+form a pair, the active party is shared by pair, and a death on either side is
+applied to both players. Each run remains usable in the normal tracker while a
+small background client synchronizes changes with PostgreSQL.
+
+To enable SoulLink locally or on Render:
+
+1. Copy `.env.example` to `.env` and provide an external PostgreSQL
+   `DATABASE_URL`.
+2. Run `yarn db:migrate` once to create the `soullink_sessions` table.
+3. Build and start the Node deployment with `yarn build && yarn start`.
+
+The supplied `render.yaml` configures the free Node web service. Set its
+`DATABASE_URL` and `SOULLINK_CREATE_KEY` secrets in Render before deploying.
+Use a private random creation key of 16-128 non-space ASCII characters; only the
+person starting a new session needs to enter it. This keeps the public create
+endpoint from being used to fill a small personal database. The start command
+runs the idempotent migration before accepting traffic, which is also safe on
+free instances without shell access. `DATABASE_SSL` and
+`DATABASE_SSL_REJECT_UNAUTHORIZED` can be adjusted to match the database
+provider's TLS instructions.
+
+On Render's free web plan, the service sleeps after 15 minutes without inbound
+traffic and can take about a minute to wake. An open SoulLink client polls the
+service and therefore keeps it awake during a play session. Keep using the
+external PostgreSQL database for durable state; Render's own free PostgreSQL
+instances expire after 30 days. See the
+[current free-instance limits](https://render.com/docs/free).
+
+SoulLink membership is protected by a device-local member token. The invite
+code is used once by the second player; clearing browser data also clears that
+device's ability to reconnect, so players should keep normal `.nzsav` exports
+as backups.
+
 ### Contributing
 
 Currently, I'm working through entering the data for all existing

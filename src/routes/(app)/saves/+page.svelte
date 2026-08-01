@@ -1,8 +1,6 @@
 <script>
   import { browser } from '$app/environment'
   import { savedGames, parse } from '$lib/store'
-  import { slide } from 'svelte/transition'
-
   import Save from '$lib/components/save.svelte'
   import Import from '$lib/components/qr/Import.svelte'
 
@@ -14,12 +12,12 @@
 
   let games = []
   let loading = true
-  savedGames.subscribe(parse(g => {
+  $: parse(g => {
     loading = !browser
     games = Object
       .values(g)
       .sort((a, b) => (b.updated || b.created) - (a.updated || a.created))
-  }))
+  })($savedGames)
 </script>
 
 <svelte:head>
@@ -34,7 +32,7 @@
 >
   <ScreenContainer containerClassName='pb-48 mb-0 sm:mb-0 md:mb-0' title='Load game' icon={Floppy}>
 
-    <div class='flex flex-col gap-y-8 md:gap-y-4' transition:slide={{ duration: 300 }}>
+    <div class='flex flex-col gap-y-8 md:gap-y-4'>
       {#if loading}
         <div class='flex flex-row justify-between items-center gap-x-24 mt-2'>
           <div class='flex flex-row items-center'>

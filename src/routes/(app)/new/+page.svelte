@@ -1,4 +1,5 @@
 <script>
+  import { goto } from '$app/navigation'
   import { savedGames, createGame } from '$lib/store'
   import { ScreenContainer } from '$lib/components/containers'
 
@@ -23,7 +24,7 @@
   let validGames = filterObj(Games, (g) => g.supported)
 
   let gameName = ''
-  const handleNewGame = () => {
+  const handleNewGame = async () => {
     if (!selectedGame?.supported)
       return alert(`Sorry, ${selectedGame?.title} is currently not supported`)
 
@@ -32,7 +33,7 @@
       createid += difficultyOptions?.[difficulty]?.id || ''
 
     savedGames.update(createGame(gameName, createid))
-    window.location = '/game'
+    await goto('/game')
   }
 
   const handleGenGame = () => {
@@ -47,7 +48,7 @@
           createid += difficultyOptions?.[difficulty]?.id || ''
 
         savedGames.update(createGame(gameName, createid, res))
-        window.location = '/game'
+        goto('/game')
       })
   }
 

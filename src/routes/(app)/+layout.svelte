@@ -1,23 +1,26 @@
 <script>
   import { browser, dev } from '$app/environment'
   import { setContext, afterUpdate } from 'svelte'
+  import { writable } from 'svelte/store'
 
   import { page } from '$app/stores'
-  import { createUser, readdata } from '$lib/store'
+  import { activeGame, createUser, parse, readdata, savedGames } from '$lib/store'
 
-  import { RegionMap } from '$lib/data/games'
+  import { Expanded as Games, RegionMap } from '$lib/data/games'
   import { GameHeading, NavHeading } from '$c/navs'
+  import SoulLinkSync from '$lib/components/SoulLinkSync.svelte'
 
-  import { fetchData, fetchLeague } from '$utils/fetchers'
+  import { fetchData, fetchLeague, fetchRoute } from '$utils/fetchers'
   import { normalise } from '$utils/string'
 
   import Modal from 'svelte-simple-modal'
   import deferStyles from '$lib/utils/defer-styles'
 
-  let path = $page.url.pathname
+  let path
+  $: path = $page.url.pathname
 
-  const [, gameKey] = browser ? readdata() : []
-  setContext('region', RegionMap[gameKey] ?? 'unknown')
+  const region = writable('unknown')
+  setContext('region', region)
 
   afterUpdate(() => {
     const [, id, , game] = readdata()
@@ -56,6 +59,19 @@
 
   const onresize = () => (document.body.height = window.innerHeight)
 
+  let activeGameKey
+  $: parse((games) => {
+    activeGameKey = games[$activeGame]?.game
+    region.set(RegionMap[activeGameKey] ?? 'unknown')
+  })($savedGames)
+
+  $: if (browser && activeGameKey) {
+    fetchData()
+
+    const pid = Games[activeGameKey]?.pid
+    if (pid) fetchRoute(pid)
+  }
+
   $: createUser()
 </script>
 
@@ -69,6 +85,8 @@
   />
 </svelte:head>
 
+<SoulLinkSync />
+
 <Modal
   closeButton={false}
   styleBg={{ background: 'rgba(0, 0, 0, 0.8)', zIndex: 9999 }}
@@ -77,10 +95,12 @@
   classWindow="!bg-transparent"
   classContent="!p-0 !overflow-visible"
 >
-  {#if ['/game', '/box', '/graveyard'].includes(path)}
-    <GameHeading />
-  {:else}
-    <NavHeading />
-  {/if}
-  <slot />
+  {#key $activeGame}
+    {#if ['/game', '/box', '/graveyard', '/soullink'].includes(path)}
+      <GameHeading />
+    {:else}
+      <NavHeading />
+    {/if}
+    <slot />
+  {/key}
 </Modal>

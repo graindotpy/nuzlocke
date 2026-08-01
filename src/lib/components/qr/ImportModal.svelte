@@ -5,6 +5,7 @@
   import { fly } from 'svelte/transition'
 
   import { updateGame, savedGames, IDS } from '$lib/store'
+  import { uuid } from '$lib/utils/uuid'
 
   import { SHARE } from '$utils/rewrites'
   import { Icon, IconButton, Loader } from '$c/core'
@@ -21,8 +22,16 @@
   } from '$icons'
 
   const importsave = (save, data) => {
-    window.localStorage.setItem(IDS.game(save.id), JSON.stringify(data))
-    savedGames.update(updateGame(save))
+    const conflictsWithLocalRun =
+      window.localStorage.getItem(IDS.game(save.id)) !== null ||
+      window.localStorage.getItem(IDS.soulLink(save.id)) !== null
+    const importedSave = {
+      ...save,
+      id: conflictsWithLocalRun ? uuid() : save.id
+    }
+
+    window.localStorage.setItem(IDS.game(importedSave.id), JSON.stringify(data))
+    savedGames.update(updateGame(importedSave))
     close()
     loading = false
   }

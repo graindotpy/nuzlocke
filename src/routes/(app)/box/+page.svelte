@@ -1,7 +1,5 @@
 <script>
-  import { onMount, getContext } from 'svelte'
-  import { fade } from 'svelte/transition'
-
+  import { onMount, onDestroy, getContext } from 'svelte'
   import { Footer } from '$c/navs'
 
   import PokemonCard from '$lib/components/pokemon-card.svelte'
@@ -46,13 +44,15 @@
     teamData = [],
     winData,
     setTeam = (_) => _
+  let unsubscribeGame = () => {}
+  let unsubscribeBox = () => {}
 
   onMount(() => {
     import('$lib/components/particles').then((m) => (Particles = m.default))
 
     const [, , gameId] = readdata()
     gameStore = getGameStore(gameId)
-    gameStore.subscribe(
+    unsubscribeGame = gameStore.subscribe(
       read((data) => {
         teamData = readTeam(data)
         winData = readTeams(data)
@@ -69,19 +69,33 @@
         setTimeout((_) => el.remove(), 500)
       }
     })
+
+    unsubscribeBox = getBox((b) => {
+      ogbox = box = b
+
+      const ids = box.map((i) => i.pokemon)
+      if (!ids.length) {
+        Pokemon = {}
+        loading = false
+        return
+      }
+
+      getPkmns(ids).then((data) => {
+        Pokemon = data
+        loading = false
+      })
+    })
+  })
+
+  onDestroy(() => {
+    unsubscribeGame()
+    unsubscribeBox()
   })
 
   let loading = true
   let ogbox = [],
     box = [],
     Pokemon = {}
-  getBox((b) => {
-    ogbox = box = b
-    getPkmns(box.map((i) => i.pokemon)).then((data) => {
-      Pokemon = data
-      loading = false
-    })
-  })
 
   let type = ''
   let stat = ''
@@ -228,15 +242,11 @@
 {#if loading}
   <Loader />
 {:else}
-  <div
-    out:fade|local={{ duration: 250 }}
-    in:fade|local={{ duration: 250, delay: 300 }}
-    class="container mx-auto"
-  >
+  <div class="container mx-auto">
     <div class="mx-auto flex flex-col items-center justify-center">
-      <main
-        class="box flex w-full snap-y scroll-pt-14 flex-col gap-y-4 overflow-hidden px-4 pt-14 pb-32 md:px-8 md:pt-20 md:pb-48 xl:w-3/4 {region}"
-      >
+        <main
+          class="box flex w-full snap-y scroll-pt-14 flex-col gap-y-4 overflow-hidden px-4 pt-14 pb-32 md:px-8 md:pt-20 md:pb-48 xl:w-3/4 {$region}"
+        >
         <div
           class="relative -my-2 flex snap-start flex-row items-center gap-x-2 md:mt-0"
         >

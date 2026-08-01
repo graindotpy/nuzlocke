@@ -23,7 +23,7 @@
   onMount(() => {
     const [, key, gameId] = readdata()
 
-    getGameStore(gameId).subscribe(
+    return getGameStore(gameId).subscribe(
       read((data) => {
         const starter = readStarter(data)
 

@@ -87,11 +87,11 @@
   // Data and setup functions
   let gameStore, rawData, boxData, teamLocs, ogTeam, bossTeams
 
-  async function setup(cb) {
+  function setup(cb) {
     const [, , id] = readdata()
 
     gameStore = getGameStore(id)
-    gameStore.subscribe(
+    return gameStore.subscribe(
       read((data) => {
         rawData = data
         bossTeams = readTeams(data)
@@ -116,7 +116,7 @@
   let loading = true
   let analysisResult
   onMount(async () => {
-    setup(async (_, boxData) => {
+    const unsubscribe = setup(async (_, boxData) => {
       const boxMons = await fetchPkmnSet(boxData)
       const gymMons = await fetchPkmnSet(boss.pokemon, 'name')
 
@@ -130,6 +130,8 @@
 
       loading = false
     })
+
+    return unsubscribe
   })
 </script>
 

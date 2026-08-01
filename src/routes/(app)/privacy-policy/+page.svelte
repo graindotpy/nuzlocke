@@ -5,7 +5,7 @@
 <script>
   import { PixelatedContainer } from '$lib/components/containers'
   const clear = _ => {
-    if (!confirm('This will delete all of your saved data and could degrade app performance. Are you sure you want to continue?'))
+    if (!confirm('This deletes data stored in this browser. It does not end an active SoulLink session; end that session from its SoulLink page first. Continue?'))
       return
 
     Object
@@ -31,7 +31,7 @@
   <div class='mx-auto pb-16 sm:pb-12 mx-4'>
     <PixelatedContainer className='my-16 py-6 px-8 overflow-x-hidden mx-auto max-w-prose'>
       <h1 class='text-2xl'>Privacy Policy</h1>
-      <p class='text-xs -mt-px'>Last updated: November 7th, 2021</p>
+      <p class='text-xs -mt-px'>Last updated: August 1st, 2026</p>
 
       <p>
         No personal information is required to access or use the <b>Pokémon Nulocke Tracker</b>.
@@ -47,9 +47,12 @@
       </p>
 
       <p>
-        This information is never shared or analysed by Us or Third Parties
-        and is not accessible beyond the use of the <b>Pokémon Nulocke
-          Tracker</b>.
+        Normal solo saves remain in your browser. If you explicitly create or
+        join a SoulLink, the player name and contents of that linked save are
+        stored in the configured PostgreSQL database and made available to the
+        other member of that SoulLink. Access is protected by a secret member
+        token stored on this device. A member can permanently end the shared
+        session from the SoulLink page.
       </p>
 
       <p>
@@ -90,11 +93,17 @@
           <td>A JSON representation of your Pokémon & Starter type</td>
           <td><code>{JSON.stringify({"__starter":"fire", "Route 1":{"id":0,"pokemon":"charmander", "status":1}})}</code></td>
         </tr>
+        <tr>
+          <td><code>nuzlocke.soullink.[GAMEID]</code></td>
+          <td>The invite code, member role and secret reconnect token for an optional SoulLink</td>
+          <td><code>{JSON.stringify({ code: 'ABCD2345', role: 'a' })}</code></td>
+        </tr>
         </tbody>
       </table>
 
       <p>
-        You can clear all your stored data by <button on:click={clear} class='hover:cursor-pointer underline' title='Clear all stored data'>Clicking Here</button>.
+        You can clear data stored in this browser by <button on:click={clear} class='hover:cursor-pointer underline' title='Clear locally stored data'>Clicking Here</button>.
+        End an active SoulLink first if you also want its server copy deleted.
       </p>
 
       <h2 class='text-xl mb-2'>Changes to this Privacy Policy</h2>

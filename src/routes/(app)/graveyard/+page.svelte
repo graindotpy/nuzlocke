@@ -1,6 +1,6 @@
 <script>
   import { browser } from '$app/environment'
-  import { onMount, getContext } from 'svelte'
+  import { onMount, onDestroy, getContext } from 'svelte'
   import { fade } from 'svelte/transition'
 
   import { Grave, GraveRow, Fog } from './'
@@ -13,7 +13,7 @@
   import { summarise } from '$utils/badges'
 
   import { activeGame, getGame, read, readTeams, patch } from '$lib/store'
-  import { Loader, Toggle, Tooltip, PIcon } from '$c/core'
+  import { Toggle, Tooltip, PIcon } from '$c/core'
 
   import { IMG } from '$utils/rewrites'
 
@@ -31,20 +31,34 @@
   let box = {},
     bossData = {},
     gameStore
-  activeGame.subscribe((gameId) => {
-    if (browser && !gameId) return
-    gameStore = getGame(gameId)
-    gameStore.subscribe(
-      read((data) => {
-        box = data
-        bossData = readTeams(data)
-      })
-    )
-  })
+  let pokemonData = {}
+  let unsubscribeActive = () => {}
+  let unsubscribeGame = () => {}
 
   const region = getContext('region')
   const { open } = getContext('simple-modal')
-  const { getPkmn } = getContext('game')
+  const { getPkmn, getPkmns } = getContext('game')
+
+  onMount(() => {
+    unsubscribeActive = activeGame.subscribe((gameId) => {
+      unsubscribeGame()
+
+      if (browser && !gameId) return
+
+      gameStore = getGame(gameId)
+      unsubscribeGame = gameStore.subscribe(
+        read((data) => {
+          box = data
+          bossData = readTeams(data)
+        })
+      )
+    })
+  })
+
+  onDestroy(() => {
+    unsubscribeGame()
+    unsubscribeActive()
+  })
 
   const handleEdit = (p) => async (o) => {
     const pokemon = await getPkmn(o.detail.pokemon)
@@ -69,6 +83,14 @@
     .filter((i) => i.pokemon)
     .filter((i) => NuzlockeGroups.Dead.includes(i.status))
 
+  $: if (graveyard.length) {
+    getPkmns(graveyard.map((i) => i.pokemon)).then((data) => {
+      pokemonData = data
+    })
+  } else {
+    pokemonData = {}
+  }
+
   let chunked = []
   $: chunked = chunk(
     graveyard,
@@ -84,12 +106,9 @@
 </svelte:head>
 
 <main
-  class="w-screen snap-y snap-always overflow-hidden max-md:h-screen max-md:overflow-y-scroll md:w-auto md:overflow-auto {region}"
+  class="w-screen snap-y snap-always overflow-hidden max-md:h-screen max-md:overflow-y-scroll md:w-auto md:overflow-auto {$region}"
 >
-  <div
-    class="snap-start scroll-mt-4 px-4 pt-14 sm:px-8 md:pt-14"
-    in:fade={{ duration: 500, delay: 200 }}
-  >
+  <div class="snap-start scroll-mt-4 px-4 pt-14 sm:px-8 md:pt-14">
     {#if !graveyard.length}
       <span
         class="col-span-4 flex h-96 items-center justify-center text-center text-xl dark:text-gray-600"
@@ -143,6 +162,7 @@
             >
               <Grave
                 pokemon={p.pokemon}
+                pokemonData={pokemonData[p.pokemon]}
                 nickname={p.nickname}
                 death={p?.death}
                 on:click={handleEdit(p)}

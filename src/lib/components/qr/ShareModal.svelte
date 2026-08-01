@@ -1,6 +1,7 @@
 <script>
   export let id
 
+  import { onMount } from 'svelte'
   import QRCode from './QRCode.svelte'
 
   import { fade, fly } from 'svelte/transition'
@@ -12,8 +13,15 @@
   import { Share, Check } from '$icons'
 
   let save, data
-  savedGames.subscribe(parse((g) => (save = g[id])))
-  getGame(id).subscribe(read((game) => (data = game)))
+  onMount(() => {
+    const unsubscribeSaves = savedGames.subscribe(parse((g) => (save = g[id])))
+    const unsubscribeGame = getGame(id).subscribe(read((game) => (data = game)))
+
+    return () => {
+      unsubscribeSaves()
+      unsubscribeGame()
+    }
+  })
 
   let copy, copytimeout
   const handlecopy = (url) => (_) => {

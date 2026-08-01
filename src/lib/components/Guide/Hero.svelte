@@ -1,5 +1,6 @@
 <script>
   export let logo, title, theme, pid, description
+  import { goto } from '$app/navigation'
   import { Logo as Picture } from '$c/core'
   import { IMG } from '$lib/utils/rewrites'
   import { SVGs } from './'
@@ -10,9 +11,9 @@
 
   import { savedGames, createGame } from '$store'
 
-  const onnew = () => {
+  const onnew = async () => {
     savedGames.update(createGame(title + ' Nuzlocke', pid))
-    window.location = '/game'
+    await goto('/game')
   }
 </script>
 

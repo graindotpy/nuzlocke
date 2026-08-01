@@ -1,5 +1,6 @@
 <script>
   export let pokemon,
+    pokemonData,
     nickname = '',
     death = {},
     id
@@ -14,12 +15,8 @@
   import Icon from '@iconify/svelte/dist/OfflineIcon.svelte'
   import { Quote, Edit, Plus } from '$icons'
 
-  import { getContext, createEventDispatcher } from 'svelte'
-  const { getPkmn } = getContext('game')
+  import { createEventDispatcher } from 'svelte'
   const dispatch = createEventDispatcher()
-
-  let Pokemon
-  $: getPkmn(pokemon).then((data) => (Pokemon = data))
 
   const onclick = () => dispatch('click', { pokemon, nickname, death })
 
@@ -93,11 +90,11 @@
       </p>
     {/if}
 
-    {#if Pokemon}
+    {#if pokemonData}
       <img
         class="pkmn z-10 -mt-4 -mb-7 mix-blend-darken"
         alt="{nickname} the {pokemon}"
-        src={createImgUrl(Pokemon, { ext: 'png' })}
+        src={createImgUrl(pokemonData, { ext: 'png' })}
       />
     {/if}
 

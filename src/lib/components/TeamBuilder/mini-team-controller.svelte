@@ -1,47 +1,61 @@
 <script>
+  import { onMount } from 'svelte'
+  import { fade } from 'svelte/transition'
+
   import { IconButton, Icon } from '$c/core'
   import { X, Ball, Plus } from '$icons'
 
   import { MiniTeam } from './'
-  import { toObj } from '$utils/obj'
   import { locid as pokeLocId } from '$utils/pokemon'
-  import { fade } from 'svelte/transition'
   import {
+    activeGame,
     getGameStore,
-    readdata,
     readBox,
     readTeam,
     read,
     patch
   } from '$lib/store'
+
   let teamData = [],
-    boxData = [],
+    boxData = {},
     boxLength = 0,
     setTeam = (_) => _,
-    gameStore,
     seenTeam
 
-  async function setup() {
-    const [, , id] = readdata()
+  onMount(() => {
+    let unsubscribeGame = () => {}
 
-    gameStore = getGameStore(id)
-    gameStore.subscribe(
-      read((data) => {
-        seenTeam = Object.hasOwnProperty.call(data, '__team')
-        teamData = readTeam(data)
-        boxData = readBox(data).reduce(
-          (acc, it) => ({ ...acc, [pokeLocId(it)]: it }),
-          {}
-        )
-        boxLength = readBox(data).length
-      })
-    )
+    const unsubscribeActive = activeGame.subscribe((id) => {
+      unsubscribeGame()
 
-    setTeam = (data) => gameStore.update(patch({ __team: data.slice(0, 6) }))
-  }
+      if (!id) return
+
+      const gameStore = getGameStore(id)
+      setTeam = (data) => gameStore.update(patch({ __team: data.slice(0, 6) }))
+
+      unsubscribeGame = gameStore.subscribe(
+        read((data) => {
+          const box = readBox(data)
+          const nextBox = {}
+
+          seenTeam = Object.hasOwnProperty.call(data, '__team')
+          teamData = readTeam(data)
+          boxLength = box.length
+
+          for (const mon of box) nextBox[pokeLocId(mon)] = mon
+          boxData = nextBox
+        })
+      )
+    })
+
+    return () => {
+      unsubscribeGame()
+      unsubscribeActive()
+    }
+  })
 
   const locid = (evt) => pokeLocId(evt.detail.data)
-  const toarray = (data) => (teamData ? [].concat(teamData) : [])
+  const toarray = (data) => (data ? [].concat(data) : [])
 
   const onteamadd = (evt) => {
     setTeam(
@@ -89,51 +103,49 @@
   $: mons = (teamData || []).map((t) => boxData[t]).filter((i) => i)
 </script>
 
-{#await setup() then}
-  <div transition:fade|local={{ delay: 500 }} class="safe-bottom">
-    <MiniTeam
-      class="transform max-md:scale-75 md:pl-8 {$$restProps.class || ''}"
-      iconKey="pokemon"
-      on:add={onteamadd}
-      on:swap={onteamswap}
-      on:remove={onteamremove}
-      on:replace={onteamreplace}
-      {mons}
-    />
+<div transition:fade|local={{ delay: 500 }} class="safe-bottom">
+  <MiniTeam
+    class="transform max-md:scale-75 md:pl-8 {$$restProps.class || ''}"
+    iconKey="pokemon"
+    on:add={onteamadd}
+    on:swap={onteamswap}
+    on:remove={onteamremove}
+    on:replace={onteamreplace}
+    {mons}
+  />
 
-    {#if !mons.length && boxLength}
-      <small
-        in:fade={{ duration: 500 }}
-        out:fade={{ duration: 200 }}
-        class:hidden={seenTeam}
-        class="absolute left-1/2 mb-1 w-full -translate-x-1/2 translate-y-full italic text-gray-500 md:bottom-2 md:block"
-      >
-        Drag Pokémon from your box or click add to team
-        <span class="relative">
-          <Icon
-            class="absolute top-0.5 -right-4 scale-110 transform"
-            inline
-            icon={Ball}
-          />
-          <Icon
-            class="absolute -right-6 -top-0.5 -translate-x-0.5 scale-75 transform rounded-full bg-white dark:bg-gray-800"
-            inline
-            icon={Plus}
-          />
-        </span>
-      </small>
-    {/if}
+  {#if !mons.length && boxLength}
+    <small
+      in:fade={{ duration: 500 }}
+      out:fade={{ duration: 200 }}
+      class:hidden={seenTeam}
+      class="absolute left-1/2 mb-1 w-full -translate-x-1/2 translate-y-full italic text-gray-500 md:bottom-2 md:block"
+    >
+      Drag PokÃ©mon from your box or click add to team
+      <span class="relative">
+        <Icon
+          class="absolute top-0.5 -right-4 scale-110 transform"
+          inline
+          icon={Ball}
+        />
+        <Icon
+          class="absolute -right-6 -top-0.5 -translate-x-0.5 scale-75 transform rounded-full bg-white dark:bg-gray-800"
+          inline
+          icon={Plus}
+        />
+      </span>
+    </small>
+  {/if}
 
-    <IconButton
-      on:click={onteamclear}
-      title="Clear your team"
-      disabled={!mons?.length}
-      borderless
-      containerClassName=" rounded-full !border-gray-900 z-50 -translate-x-3/4 md:translate-x-1/2 md:mt-1"
-      src={X}
-    />
-  </div>
-{/await}
+  <IconButton
+    on:click={onteamclear}
+    title="Clear your team"
+    disabled={!mons?.length}
+    borderless
+    containerClassName=" rounded-full !border-gray-900 z-50 -translate-x-3/4 md:translate-x-1/2 md:mt-1"
+    src={X}
+  />
+</div>
 
 <style>
   div {

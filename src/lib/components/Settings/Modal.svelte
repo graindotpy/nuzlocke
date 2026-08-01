@@ -8,7 +8,8 @@
     activeGame,
     savedGames,
     updateGame,
-    getGameStore
+    getGameStore,
+    IDS
   } from '$lib/store'
 
   import { Toggle, Radio, Button, Icon, IconButton, PIcon } from '$c/core'
@@ -85,8 +86,10 @@
   const reset = () => {
     const [, , id] = readdata()
     const gameStore = getGameStore(id)
-    const resetCopy =
-      "This will reset all data for this run, including your encounters, team & box. You cannot recover this data when it's reset. Are you sure?"
+    const soulLinked = Boolean(localStorage.getItem(IDS.soulLink(id)))
+    const resetCopy = soulLinked
+      ? "This resets only your side of the SoulLink and clears the shared party. Your partner's encounters remain. You cannot recover your data. Continue?"
+      : "This will reset all data for this run, including your encounters, team & box. You cannot recover this data when it's reset. Are you sure?"
     if (!window.confirm(resetCopy)) return
 
     gameStore.set('{}')

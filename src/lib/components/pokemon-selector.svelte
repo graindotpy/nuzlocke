@@ -5,10 +5,15 @@
     locationName = '',
     type = '',
     infolink = ''
+  export let value = null
+  export let team = []
+  export let dupelines = new Set()
+  export let misslines = new Set()
+  export let hiddenLength = 0
 
   import { nonnull, equal as oEqual } from '$utils/obj'
 
-  import { read, readdata, patch, getTeams } from '$lib/store'
+  import { patch } from '$lib/store'
   import { capitalise } from '$lib/utils/string'
 
   import { fly } from 'svelte/transition'
@@ -41,13 +46,11 @@
   import { createEventDispatcher, onMount, getContext } from 'svelte'
 
   let selected, nickname, status, nature, hidden, death
-  let prevstatus = 'loading'
 
   // Search text bindings for ACs
   let search, statusSearch, natureSearch
 
   export let encounters = []
-  let encounterItems = []
   const encounterF = (_) =>
     getPkmns(encounters).then((e) =>
       (encounters || []).map((id) => e[id]).filter((i) => i)
@@ -55,81 +58,71 @@
 
   let Particles, EvoModal, DeathModal
   onMount(() => {
-    const [data] = readdata()
-    const loc = data[location]
-    if (typeof loc?.pokemon !== 'undefined') {
-      const o = {
-        ...loc,
-        alias: loc.pokemon,
-        sprite: loc.pokemon,
-        label: capitalise(loc.pokemon)
-      }
-      selected = o
-    }
-
-    import('$lib/components/particles').then((m) => (Particles = m.default))
-    import('$lib/components/EvolutionModal.svelte').then(
-      (m) => (EvoModal = m.default)
-    )
-    import('$lib/components/DeathModal/index.svelte').then(
-      (m) => (DeathModal = m.default)
-    )
-    prevstatus = null
+    if (!value?.pokemon) loading = false
   })
 
   const { getAllPkmn, getPkmn, getPkmns } = getContext('game')
   const dispatch = createEventDispatcher()
+  const { open } = getContext('simple-modal')
 
   let loading = true
-  let dupelines = new Set(),
-    misslines = new Set()
+  let inteam
+  let resetd
+  let prevPokemon
 
-  let team, inteam
+  const loadParticles = async () => {
+    if (Particles) return Particles
+    Particles = (await import('$lib/components/particles')).default
+    return Particles
+  }
 
-  getTeams((t) => (team = t.team))
+  const loadEvolutionModal = async () => {
+    if (EvoModal) return EvoModal
+    EvoModal = (await import('$lib/components/EvolutionModal.svelte')).default
+    return EvoModal
+  }
 
-  let resetd, hiddenLength
-  store &&
-    store.subscribe(
-      read((data) => {
-        hiddenLength = data?.__hidden?.length
+  const loadDeathModal = async () => {
+    if (DeathModal) return DeathModal
+    DeathModal = (await import('$lib/components/DeathModal/index.svelte')).default
+    return DeathModal
+  }
 
-        const getStateMons = (data, stateGroup) => {
-          return Object.values(data)
-            .filter((p) => p && (!p.status || stateGroup.includes(p?.status)))
-            .map((p) => p.pokemon)
-            .filter((i) => i)
-        }
+  const clearLocalState = () => {
+    status = nature = nickname = selected = death = resetd = null
+    hidden = false
+    search = statusSearch = natureSearch = null
+    prevPokemon = null
+    loading = false
+  }
 
-        getPkmns(getStateMons(data, NuzlockeGroups.Dupes)).then(
-          (p) => (dupelines = new Set(Object.values(p).map((p) => p?.evoline)))
-        )
-        getPkmns(getStateMons(data, NuzlockeGroups.MissDupes)).then(
-          (p) => (misslines = new Set(Object.values(p).map((p) => p?.evoline)))
-        )
+  const syncFromValue = (nextValue) => {
+    if (!nextValue?.pokemon) {
+      if (resetd) clearLocalState()
+      return
+    }
 
-        if (!!resetd && !data[location]) {
-          handleClear()
-          return
-        }
+    resetd = nextValue
+    status = nextValue.status ? NuzlockeStates[nextValue.status] : null
+    nature = nextValue.nature ? NaturesMap[nextValue.nature] : null
+    hidden = !!nextValue.hidden
+    nickname = nextValue.nickname
+    death = nextValue.death
 
-        const pkmn = data[location]
-        if (!pkmn) return
-
-        resetd = pkmn
-
-        status = pkmn.status ? NuzlockeStates[pkmn.status] : null
-        nature = pkmn.nature ? NaturesMap[pkmn.nature] : null
-        hidden = pkmn.hidden
-        nickname = pkmn.nickname
-        death = pkmn.death
-        if (pkmn.pokemon)
-          getPkmn(pkmn.pokemon).then((p) => {
-            selected = p
-            loading = false
-          })
+    if (prevPokemon !== nextValue.pokemon) {
+      prevPokemon = nextValue.pokemon
+      loading = true
+      getPkmn(nextValue.pokemon).then((p) => {
+        selected = p
+        loading = false
       })
-    )
+    }
+  }
+
+  // Keep resetd and prevPokemon out of this declaration's dependency list.
+  // Depending on and assigning resetd retriggers hydration continuously because
+  // Svelte treats object assignments as changes, overwriting input while typing.
+  $: syncFromValue(value)
 
   $: {
     const topatch = nonnull({
@@ -148,7 +141,6 @@
       store.update(patch({ [location]: topatch }))
     }
 
-    // TODO: Handle death state team clearin
     inteam = (team || []).includes(location)
   }
 
@@ -193,8 +185,7 @@
   }
 
   function handleClear() {
-    status = nickname = selected = death = resetd = null
-    search = statusSearch = natureSearch = null
+    clearLocalState()
     store.update(
       patch({
         [location]: {},
@@ -204,64 +195,59 @@
   }
 
   let statusComplete = false
-  const handleStatus = (sid) => () => {
+  const handleStatus = (sid) => async () => {
     const cb = (data) => {
       if (NuzlockeGroups.Unavailable.includes(status?.id)) handleTeamRemove()
       if (NuzlockeGroups.Dead.includes(status?.id)) death = data
 
       status = NuzlockeStates[sid]
-      _animateStatus(sid)
+      void _animateStatus(sid)
     }
 
     if (sid === 5) return handleDeath(cb)
-    else cb()
+    cb()
   }
 
-  const _animateStatus = (sid) => {
-    if (sid === 2 || sid === 3) statusComplete = ['parcel', 'profs-letter']
-    if (sid === 1)
-      statusComplete = ['poke-ball', 'friend-ball', 'heavy-ball', 'master-ball']
-    if (sid === 5)
-      statusComplete = [
-        'thick-club',
-        'quick-claw',
-        'rare-bone',
-        'dragon-fang',
-        'sharp-beak'
-      ]
-    if (sid === 6)
-      statusComplete = [
-        'health-av-candy',
-        'tapunium-z--held',
-        'revive',
-        'electric-gem',
-        'max-revive'
-      ]
-    if (sid === 100)
-      statusComplete = ['revival-herb', 'revival-herb', 'starf-berry']
-    if (sid === 200)
-      statusComplete = ['thunder-stone', 'fire-stone', 'water-stone']
+  const statusIcons = {
+    1: ['poke-ball', 'friend-ball', 'heavy-ball', 'master-ball'],
+    2: ['parcel', 'profs-letter'],
+    3: ['parcel', 'profs-letter'],
+    5: ['thick-club', 'quick-claw', 'rare-bone', 'dragon-fang', 'sharp-beak'],
+    6: ['health-av-candy', 'tapunium-z--held', 'revive', 'electric-gem', 'max-revive'],
+    100: ['revival-herb', 'revival-herb', 'starf-berry'],
+    200: ['thunder-stone', 'fire-stone', 'water-stone']
   }
 
-  const { open } = getContext('simple-modal')
+  const _animateStatus = async (sid) => {
+    const icons = statusIcons[sid]
+    if (!icons) return
+
+    await loadParticles()
+    statusComplete = icons
+  }
+
   let evoComplete = false
-  const handleSplitEvolution = (base, evolutions) =>
-    open(EvoModal, { evolutions, base, select: handleSingleEvolution })
+  const handleSplitEvolution = async (base, evolutions) =>
+    open(await loadEvolutionModal(), {
+      evolutions,
+      base,
+      select: handleSingleEvolution
+    })
   const handleSingleEvolution = async (id) =>
     getPkmn(id).then((p) => {
       selected = p
       evoComplete = true
-      _animateStatus(200)
+      void _animateStatus(200)
     })
 
   const handleEvolution = (base, evos) => async () =>
     handleSplitEvolution(base, evos)
-  const handleDeath = (submit) =>
-    open(DeathModal, { submit, pokemon: selected, nickname })
+  const handleDeath = async (submit) =>
+    open(await loadDeathModal(), { submit, pokemon: selected, nickname })
 
   const handleReveal = () => {
     hidden = false
-    _animateStatus(100)
+    void _animateStatus(100)
   }
 
   $: gray = NuzlockeGroups.Unavailable.includes(status?.id)

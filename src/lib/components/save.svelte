@@ -11,6 +11,7 @@
 
   import { fade } from 'svelte/transition'
   import { onMount, getContext } from 'svelte'
+  import { goto } from '$app/navigation'
   import {
     activeGame,
     deleteGame,
@@ -30,24 +31,26 @@
   onMount((_) => {
     import('$lib/components/qr/ShareModal.svelte').then(
       (mod) => (ShareModal = mod.default)
-    )
+      )
   })
 
   let team, available, deceased
-  getGame(id).subscribe(
-    read(
-      summarise((data) => {
-        team = data.team || []
-        available = data.available || []
-        deceased = data.deceased || []
-      })
+  onMount(() =>
+    getGame(id).subscribe(
+      read(
+        summarise((data) => {
+          team = data.team || []
+          available = data.available || []
+          deceased = data.deceased || []
+        })
+      )
     )
   )
 
   const ondelete = (_) => deleteGame(id)
-  const onclick = (_) => {
+  const onclick = async (_) => {
     activeGame.set(id)
-    window.location = '/game'
+    await goto('/game')
   }
 
   let downloadAnchor
