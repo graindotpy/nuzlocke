@@ -1,4 +1,5 @@
 import { BigQuery } from '@google-cloud/bigquery'
+import process from 'node:process'
 
 import { isEmpty, nonnull } from '$utils/obj'
 import { z } from 'zod'
@@ -27,7 +28,7 @@ const {
   VITE_BQ_PRIVATE_KEY,
   VITE_BQ_CLIENT_ID,
   VITE_BQ_CLIENT_EMAIL
-} = import.meta.env
+} = process.env
 
 const bq = new BigQuery({
   projectId: VITE_BQ_PROJECT_ID,

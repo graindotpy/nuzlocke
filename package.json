@@ -10,6 +10,7 @@
     "start": "node --env-file-if-exists=.env build",
     "preview": "vite preview",
     "test:soullink": "node --test src/lib/server/soullink/*.test.js src/lib/soullink/*.test.js",
+    "test:sav-import": "node --test src/lib/server/save-import/*.test.js src/lib/save-import/*.test.js",
     "test:soullink:database": "node --test tests/soullink.database.test.js",
     "test:soullink:http": "node --test tests/soullink.http.test.js",
     "test:randomiser": "for i in `cat src/lib/data/games.json | jq 'keys[]' -r`; do curl -s http://localhost:5173/api/route/generate/$i.json; done",

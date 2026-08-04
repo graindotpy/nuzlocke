@@ -26,7 +26,7 @@ To enable SoulLink locally or on Render:
 2. Run `yarn db:migrate` once to create the `soullink_sessions` table.
 3. Build and start the Node deployment with `yarn build && yarn start`.
 
-The supplied `render.yaml` configures the free Node web service. Set its
+The supplied `render.yaml` configures the free Docker web service. Set its
 `DATABASE_URL` and `SOULLINK_CREATE_KEY` secrets in Render before deploying.
 Use a private random creation key of 16-128 non-space ASCII characters; only the
 person starting a new session needs to enter it. This keeps the public create
@@ -47,6 +47,53 @@ SoulLink membership is protected by a device-local member token. The invite
 code is used once by the second player; clearing browser data also clears that
 device's ability to reconnect, so players should keep normal `.nzsav` exports
 as backups.
+
+### Native Pokémon save import
+
+The save importer accepts a user-selected, decrypted Pokémon save and creates a
+new local tracker run after an explicit encounter review. The first release is
+limited to official Generation III-IX games that have a Nuzlocke.app tracker.
+Party order is imported exactly;
+ambiguous locations, duplicate encounter locations, eggs, and unmatched forms
+must be mapped, placed at a custom location, or explicitly skipped.
+Imported runs are marked local-only and are excluded from the site's tracker
+analytics beacon.
+
+Raw saves are sent as bounded `application/octet-stream` requests to a small
+headless .NET worker in `tools/pkhex-parser`. The worker reads from stdin,
+parses in memory with PKHeX.Core, emits a restricted JSON response, and does not
+persist the source bytes. Node starts it without a shell and applies independent
+input, output, concurrency, upload-deadline, and parser-timeout limits. The
+worker intentionally receives only an allowlist of runtime environment values,
+but it still runs as a process inside the web container rather than as a full
+security sandbox. Deploy it as a separate constrained service if your threat
+model requires process, filesystem, or network isolation. Public deployments
+should also apply an edge or reverse-proxy rate limit to `/api/import/save`;
+the application-level concurrency and deadlines are global resource bounds,
+not per-client abuse prevention.
+
+PKHeX.Core is GPL-3.0-or-later. The isolated worker, its exact dependency lock,
+license, notices, and development instructions are in
+[`tools/pkhex-parser`](tools/pkhex-parser/README.md). The rest of this repository
+continues to use its existing license; consult qualified counsel before changing
+the distribution boundary.
+
+The production image builds both runtimes:
+
+```sh
+docker build -t nuzlocke-tracker .
+```
+
+For local development outside Docker, publish the worker as a self-contained
+executable and set `PKHEX_PARSER_PATH`, or publish it as a framework-dependent
+.NET 10 DLL and set `PKHEX_PARSER_DLL`. See `.env.example` for the remaining
+bounded-import settings.
+
+Render must run the supplied `Dockerfile`. Render treats a service runtime as
+immutable, so an existing native Node service must be recreated as a Docker
+service before applying `render.yaml`; retain its existing secrets and
+environment values (including BigQuery analytics values, if used) and custom
+domain during that migration.
 
 ### Contributing
 

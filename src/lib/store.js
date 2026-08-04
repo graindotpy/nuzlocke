@@ -3,6 +3,7 @@ import { browser } from '$app/environment'
 import { get, writable } from 'svelte/store'
 
 import { NuzlockeGroups } from '$lib/data/states'
+import { excludeLocalOnlyRuns } from '$lib/save-import/local-only'
 import { toObj } from '$lib/utils/obj'
 import { uuid } from '$lib/utils/uuid'
 
@@ -349,7 +350,10 @@ export const summarise =
 export const trackData = () => {
   if (!browser) return
   const userId = window.localStorage.getItem(IDS.user)
-  const games = _parse(window.localStorage.getItem(IDS.saves))
+  const allGames = _parse(window.localStorage.getItem(IDS.saves))
+  const games = excludeLocalOnlyRuns(allGames, (id) =>
+    window.localStorage.getItem(IDS.game(id))
+  )
 
   const gamesData = {
     user_id: userId,

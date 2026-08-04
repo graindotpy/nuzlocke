@@ -1,5 +1,6 @@
 <script>
   import TextCode from './TextCode.svelte'
+  import SavImport from './SavImport.svelte'
   import { getContext } from 'svelte'
 
   import { fly } from 'svelte/transition'
@@ -54,7 +55,7 @@
 
   const { close } = getContext('simple-modal')
   let loading = false
-  let files, error
+  let files, error, savMode = false
 
   $: if (files) {
     loading = true
@@ -71,7 +72,13 @@
   }
 </script>
 
-<section>
+<section class:sav-mode={savMode}>
+  {#if savMode}
+    <SavImport
+      on:cancel={() => (savMode = false)}
+      on:import={(event) => importsave(event.detail.save, event.detail.data)}
+    />
+  {:else}
   <IconButton
     rounded
     borderless
@@ -154,6 +161,10 @@
         type="file"
       />
     </label>
+
+    <button class="sav-file" on:click={() => (savMode = true)}>
+      Import a Pokémon <code>.sav</code> file
+    </button>
   {:else}
     <div class="mt-8 h-32">
       <Loader class="!relative" />
@@ -163,6 +174,7 @@
         Importing...
       </i>
     </div>
+  {/if}
   {/if}
 </section>
 
@@ -202,6 +214,18 @@
 
   section {
     @apply mx-auto flex max-w-md flex-col items-center gap-y-4 overflow-hidden rounded-xl bg-gray-50 py-10 px-6 text-gray-800 md:px-12;
+  }
+
+  section.sav-mode {
+    @apply max-w-4xl items-stretch overflow-visible px-5 md:px-8;
+  }
+
+  button.sav-file {
+    @apply mx-4 block w-full cursor-pointer rounded-lg border-2 border-orange-400 bg-orange-50 px-4 py-2 text-center text-sm font-bold text-orange-700 transition hover:bg-orange-200;
+  }
+
+  :global(.dark) button.sav-file {
+    @apply bg-gray-900 text-orange-300;
   }
 
   :global(.dark) section {

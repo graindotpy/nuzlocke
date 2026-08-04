@@ -2,6 +2,11 @@ import { z } from 'zod'
 import { ISaves, IGames, ITeams, IFights } from './types'
 
 import { processSave, processGame, processTeam, processBoss } from './bigquery'
+import {
+  BoundedJsonError,
+  boundedJsonErrorResponse,
+  readBoundedJson
+} from '$lib/server/bounded-json'
 
 // @ts-ignore
 type IGames = z.infer<typeof IGames>
@@ -35,7 +40,7 @@ const verify = async (
   const contentType = req.headers.get(EHeaders.ContentType)
   if (contentType !== EMimeType.JSON) return [false, 'Not JSON']
   
-  const body = await req.json()
+  const body = await readBoundedJson(req)
   const { success, error } = T.safeParse(body)
 
     if (!success) return [false, {error, body}]
@@ -54,22 +59,27 @@ const process = async (
 } 
 
 export async function POST ({ request, params }) {
-  const { doc } = params
-  
-  if (doc !== EDocType.game && doc !== EDocType.save && doc !== EDocType.team && doc !== EDocType.boss)
-  return new Response('No content', { status: 204 })
+  try {
+    const { doc } = params
 
-  let success: Boolean, data: IGames | ISaves | ITeams
-  if (doc === EDocType.game) [success, data] = await verify(request, IGames)
-  if (doc === EDocType.save) [success, data] = await verify(request, ISaves)
-  if (doc === EDocType.team) [success, data] = await verify(request, ITeams)
-  if (doc === EDocType.boss) [success, data] = await verify(request, IFights)
+    if (doc !== EDocType.game && doc !== EDocType.save && doc !== EDocType.team && doc !== EDocType.boss)
+      return new Response('No content', { status: 204 })
 
-  if (success) process(data, doc)
-  else console.log(JSON.stringify(data, null, 2))
-  
-  return new Response('Accepted', {
-    status: 202
-  })
-  
+    let success: Boolean, data: IGames | ISaves | ITeams
+    if (doc === EDocType.game) [success, data] = await verify(request, IGames)
+    if (doc === EDocType.save) [success, data] = await verify(request, ISaves)
+    if (doc === EDocType.team) [success, data] = await verify(request, ITeams)
+    if (doc === EDocType.boss) [success, data] = await verify(request, IFights)
+
+    if (success) process(data, doc)
+    else console.log(JSON.stringify(data, null, 2))
+
+    return new Response('Accepted', {
+      status: 202
+    })
+  } catch (error) {
+    if (error instanceof BoundedJsonError)
+      return boundedJsonErrorResponse(error)
+    throw error
+  }
 }

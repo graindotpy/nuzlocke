@@ -1,10 +1,10 @@
 services:
   - type: web
     name: nuzlocke-tracker
-    runtime: node
+    runtime: docker
     plan: free
-    buildCommand: yarn install --frozen-lockfile && yarn build
-    startCommand: yarn db:migrate && yarn start
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
@@ -24,7 +24,17 @@ services:
       - key: SOULLINK_CREATE_KEY
         sync: false
       - key: BODY_SIZE_LIMIT
-        value: "1048576"
+        value: "8388608"
+      - key: SAV_IMPORT_MAX_BYTES
+        value: "8388608"
+      - key: SAV_IMPORT_MAX_CONCURRENT
+        value: "2"
+      - key: SAV_IMPORT_UPLOAD_TIMEOUT_MS
+        value: "30000"
+      - key: SAV_IMPORT_TIMEOUT_MS
+        value: "20000"
+      - key: PKHEX_PARSER_PATH
+        value: /app/pkhex-parser/NuzlockeApp.PkhexParser
       - key: PROTOCOL_HEADER
         value: x-forwarded-proto
       - key: HOST_HEADER

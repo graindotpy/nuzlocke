@@ -2,6 +2,10 @@ import { canonTypes as types } from '$lib/data/types'
 
 import { moveResistance } from '$utils/advice/advisor-types'
 import { typeAdvantages } from '$utils/advice/types'
+import {
+  boundedJsonErrorResponse,
+  readBoundedJson
+} from '$lib/server/bounded-json'
 
 /**
  * Calculates the box coverage for types
@@ -9,7 +13,13 @@ import { typeAdvantages } from '$utils/advice/types'
  */
 
 export async function POST({ request }) {
-  const { box } = await request.json()
+  let box
+  try {
+    const body = await readBoundedJson(request)
+    box = body.box
+  } catch (error) {
+    return boundedJsonErrorResponse(error)
+  }
   const analysis = Object.entries(
     types.reduce((acc, it) => {
       const dmg = box.map(({ types }) => moveResistance(it, types))

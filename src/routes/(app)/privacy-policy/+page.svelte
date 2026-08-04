@@ -31,7 +31,7 @@
   <div class='mx-auto pb-16 sm:pb-12 mx-4'>
     <PixelatedContainer className='my-16 py-6 px-8 overflow-x-hidden mx-auto max-w-prose'>
       <h1 class='text-2xl'>Privacy Policy</h1>
-      <p class='text-xs -mt-px'>Last updated: August 1st, 2026</p>
+      <p class='text-xs -mt-px'>Last updated: August 4th, 2026</p>
 
       <p>
         No personal information is required to access or use the <b>Pokémon Nulocke Tracker</b>.
@@ -53,6 +53,17 @@
         other member of that SoulLink. Access is protected by a secret member
         token stored on this device. A member can permanently end the shared
         session from the SoulLink page.
+      </p>
+
+      <p>
+        If you explicitly choose to import a Pokémon game save, the selected
+        raw save is sent to our save parser over the same encrypted connection
+        used by the site. It is processed in memory for that request, is not
+        stored or included in application logs, and is discarded after the
+        extracted Pokémon data is returned. The resulting tracker run is marked
+        local-only and is excluded from the site's tracker analytics uploads.
+        Game saves can contain trainer names and Pokémon nicknames, so only
+        select a file you are comfortable processing in this way.
       </p>
 
       <p>
